@@ -1,0 +1,81 @@
+# ─────────────────────────────────────────────
+# 公共配置（所有环境共享）
+# ─────────────────────────────────────────────
+spring:
+  application:
+    name: token-api-service
+  profiles:
+    active: dev
+
+  # JDK 21 虚拟线程（替代 WebFlux，Spring MVC 下同样高并发）
+  threads:
+    virtual:
+      enabled: true
+
+  # Jackson 全局配置
+  jackson:
+    date-format: yyyy-MM-dd HH:mm:ss
+    time-zone: Asia/Shanghai
+    default-property-inclusion: non_null
+
+  # JPA 公共配置
+  jpa:
+    open-in-view: false           # 禁止 OSIV，防止长事务
+    properties:
+      hibernate:
+        jdbc:
+          batch_size: 50          # 批量操作性能优化
+        order_inserts: true
+        order_updates: true
+
+  # RabbitMQ 公共配置
+  rabbitmq:
+    publisher-confirm-type: correlated   # 发布确认
+    publisher-returns: true
+    listener:
+      simple:
+        acknowledge-mode: manual         # 手动 ACK
+        prefetch: 1                      # 每 Worker 单任务处理
+  # Flyway 迁移（默认关闭；生产环境在 application-prod.yml 中开启）
+  flyway:
+    enabled: false
+    locations: classpath:db/migration
+    baseline-on-migrate: true   # 已有数据库时从当前版本基线开始
+# 监控端点
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics,prometheus
+  endpoint:
+    health:
+      show-details: always
+  metrics:
+    export:
+      prometheus:
+        enabled: true
+
+# 服务器配置
+server:
+  port: 8090
+  tomcat:
+    # 虚拟线程模式下可适当放大
+    threads:
+      max: 200
+      min-spare: 10
+    connection-timeout: 5000ms
+
+# 日志
+logging:
+  pattern:
+    console: "%d{HH:mm:ss.SSS} [%thread] %-5level [%X{traceId}] %logger{36} - %msg%n"
+  level:
+    root: INFO
+    com.tokenapi: DEBUG
+
+# 平台自定义配置
+token-api:
+  jwt:
+    expiration: 86400    # Access Token 有效期（秒）
+    refresh-expiration: 2592000  # Refresh Token 有效期（秒），30 天
+

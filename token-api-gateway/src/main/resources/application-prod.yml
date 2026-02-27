@@ -1,0 +1,65 @@
+# ─────────────────────────────────────────────
+# 生产环境配置
+# 敏感配置（密码、密钥）通过环境变量注入，不写入代码仓库
+# 启动命令示例：
+#   java -jar token-api-gateway.jar \
+#     --spring.profiles.active=prod \
+#     --token-api.jwt.secret=${JWT_SECRET} \
+#     --spring.data.redis.password=${REDIS_PASSWORD}
+# ─────────────────────────────────────────────
+server:
+  port: 8080
+
+spring:
+  data:
+    redis:
+      # Redis Cluster 模式
+      cluster:
+        nodes:
+          - redis-node1:6379
+          - redis-node2:6379
+          - redis-node3:6379
+          - redis-node4:6379
+          - redis-node5:6379
+          - redis-node6:6379
+        max-redirects: 3
+      password: ${REDIS_PASSWORD}
+      timeout: 3000ms
+      lettuce:
+        pool:
+          max-active: 32
+          max-idle: 16
+          min-idle: 4
+
+  cloud:
+    gateway:
+      routes:
+        - id: token-api-service
+          # 生产环境使用负载均衡（需配合服务注册中心，或直接写多个 uri 后端）
+          uri: http://token-api-service:8090
+          predicates:
+            - Path=/v1/**
+          filters:
+            - name: RequestRateLimiter
+              args:
+                redis-rate-limiter.replenishRate: 50
+                redis-rate-limiter.burstCapacity: 100
+                redis-rate-limiter.requestedTokens: 1
+                key-resolver: "#{@userKeyResolver}"
+          metadata:
+            response-timeout: 120000
+            connect-timeout: 5000
+
+# 生产环境：JWT 密钥通过环境变量注入
+token-api:
+  jwt:
+    secret: ${JWT_SECRET}
+
+logging:
+  level:
+    root: WARN
+    com.tokenapi: INFO
+  file:
+    name: /var/log/token-api/gateway.log
+    max-size: 100MB
+    max-history: 30

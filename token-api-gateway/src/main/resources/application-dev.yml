@@ -1,0 +1,53 @@
+# ─────────────────────────────────────────────
+# 开发环境配置
+# ─────────────────────────────────────────────
+server:
+  port: 8080
+
+spring:
+  data:
+    redis:
+      host: 192.168.1.xx
+      port: 6379
+      database: 3
+      password: 123456         # 本地开发无密码
+      timeout: 3000ms
+      lettuce:
+        pool:
+          max-active: 8
+          max-idle: 8
+          min-idle: 1
+
+  cloud:
+    gateway:
+      routes:
+        # ── 业务服务路由 ─────────────────────────────
+        - id: token-api-service
+          uri: http://localhost:8090   # 开发环境直连，生产环境换 lb://token-api-service
+          predicates:
+            - Path=/v1/**
+          filters:
+            # Redis 令牌桶限流（需 Redis 支持）
+            - name: RequestRateLimiter
+              args:
+                redis-rate-limiter.replenishRate: 20       # 每秒补充令牌数
+                redis-rate-limiter.burstCapacity: 40       # 令牌桶上限
+                redis-rate-limiter.requestedTokens: 1      # 每次请求消耗令牌数
+                key-resolver: "#{@userKeyResolver}"
+            # 请求日志（开发环境开启）
+            - name: RequestHeaderSize
+              args:
+                maxSize: 16KB
+          metadata:
+            response-timeout: 120000   # 毫秒，流式响应需要较长超时
+            connect-timeout: 5000
+
+# 开发环境：JWT 密钥（至少 256 bit，生产环境必须换！）
+token-api:
+  jwt:
+    secret: "dev-secret-key-please-change-in-production-must-be-256bits"
+
+logging:
+  level:
+    com.tokenapi: DEBUG
+    org.springframework.cloud.gateway.route.RouteDefinitionRouteLocator: INFO
